@@ -119,7 +119,15 @@ namespace DoorsIntegration.Dxl
                 session = sessions.Open(request.ConnectionMode);
                 CheckDispatchPrecondition(request);
                 operation.CheckBeforeDispatch();
-                session.SetResult(DxlExecutionProtocol.Pending(operation.CorrelationId));
+                try { session.SetResult(DxlExecutionProtocol.Pending(operation.CorrelationId)); }
+                catch (IntegrationException ex) when (ex.Code == IntegrationErrorCode.ComApiUnavailable || ex.Code == IntegrationErrorCode.ComFailure)
+                {
+                    // Some DOORS clients refuse writes to the automation result property (DOORS Handler
+                    // only ever reads it). The composed script sets the same pending marker itself as its
+                    // first statement, so the completion protocol holds without this write.
+                    DxlLog.Write(logger, IntegrationLogLevel.Information, "DxlResultResetSkipped", operation.CorrelationId,
+                        "Code=" + ex.Code + "; HResult=0x" + ex.GetBaseException().HResult.ToString("X8"));
+                }
                 operation.CheckBeforeDispatch();
                 var automation = operation.WatchdogEnabled ? runLimitAutomation : new NoDxlRunLimitAutomation();
                 using (automation.Watch(operation.CorrelationId, () => !operation.PromptAutomationCancelled))

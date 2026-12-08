@@ -49,12 +49,70 @@ namespace DoorsIntegration.Tests
         }
 
         [TestMethod]
-        public void MissingRotObjectDoesNotFallBackToActivation()
+        public void MissingRotObjectWithRunningClientAttachesThroughActivation()
+        {
+            ApartmentTest.Run(ApartmentState.STA, () =>
+            {
+                // DOORS may not register in the ROT; activation then returns the running client.
+                var runtime = new FakeComRuntime
+                {
+                    AttachFailure = new COMException("private", unchecked((int)0x800401E3)),
+                    ClientRunning = true,
+                };
+                using (var session = ComTestEnvironment.OpenSession(runtime, mode: DoorsConnectionMode.AttachExisting))
+                {
+                    Assert.AreEqual(DoorsConnectionMode.AttachExisting, session.Mode);
+                    Assert.IsTrue(session.AttachedThroughActivation);
+                    Assert.AreEqual(1, runtime.AttachCalls);
+                    Assert.AreEqual(1, runtime.ResolveCalls);
+                    Assert.AreEqual(1, runtime.ActivateCalls);
+                }
+            });
+        }
+
+        [TestMethod]
+        public void OtherAttachFailuresNeverFallBackToActivation()
+        {
+            ApartmentTest.Run(ApartmentState.STA, () =>
+            {
+                var runtime = new FakeComRuntime
+                {
+                    AttachFailure = new UnauthorizedAccessException("private"),
+                    ClientRunning = true,
+                };
+                var failure = Assert.ThrowsException<IntegrationException>(() =>
+                    ComTestEnvironment.OpenSession(runtime, mode: DoorsConnectionMode.AttachExisting));
+                Assert.AreEqual(IntegrationErrorCode.ComAccessDenied, failure.Code);
+                Assert.AreEqual(0, runtime.ActivateCalls);
+            });
+        }
+
+        [TestMethod]
+        public void RegistrationInTheOtherRegistryViewIsAccepted()
+        {
+            ApartmentTest.Run(ApartmentState.STA, () =>
+            {
+                // E.g. an x86 process with a 64-bit DOORS client: the class key exists only in the x64 view.
+                var currentView = Environment.Is64BitProcess ? ComArchitecture.X64 : ComArchitecture.X86;
+                var otherView = currentView == ComArchitecture.X64 ? ComArchitecture.X86 : ComArchitecture.X64;
+                var registry = new FakeRegistrationInspector { State = ComRegistrationState.Registered };
+                registry.StateByView[currentView] = ComRegistrationState.Invalid;
+                var runtime = new FakeComRuntime();
+                using (new DoorsComSession(DoorsConnectionMode.Activate, registry, runtime))
+                {
+                    CollectionAssert.AreEqual(new[] { currentView, otherView }, registry.Reads);
+                    Assert.AreEqual(1, runtime.ActivateCalls);
+                }
+            });
+        }
+
+        [TestMethod]
+        public void MissingRotObjectWithoutRunningClientDoesNotFallBackToActivation()
         {
             ApartmentTest.Run(ApartmentState.STA, () =>
             {
                 var cause = new COMException("private", unchecked((int)0x800401E3));
-                var runtime = new FakeComRuntime { AttachFailure = cause };
+                var runtime = new FakeComRuntime { AttachFailure = cause, ClientRunning = false };
                 var failure = Assert.ThrowsException<IntegrationException>(() =>
                     ComTestEnvironment.OpenSession(runtime, mode: DoorsConnectionMode.AttachExisting));
                 Assert.AreEqual(IntegrationErrorCode.ActiveSessionUnavailable, failure.Code);
@@ -108,7 +166,7 @@ namespace DoorsIntegration.Tests
                     Assert.AreEqual(BindingFlags.InvokeMethod, runtime.LastOperation);
                     Assert.AreEqual("oleSetResult(\"OK\")", runtime.LastArguments[0]);
                     Assert.AreEqual("OK", session.ReadResult());
-                    Assert.AreEqual("Result", runtime.LastMember);
+                    Assert.AreEqual("result", runtime.LastMember);
                     Assert.AreEqual(BindingFlags.GetProperty, runtime.LastOperation);
                 }
             });
@@ -233,7 +291,7 @@ namespace DoorsIntegration.Tests
                 {
                     var failure = Assert.ThrowsException<IntegrationException>(() => session.ReadResult());
                     Assert.AreEqual(IntegrationErrorCode.ComApiUnavailable, failure.Code);
-                    Assert.AreEqual("Result", runtime.LastMember);
+                    Assert.AreEqual("result", runtime.LastMember);
                     Assert.IsFalse(failure.Message.Contains("PRIVATE"));
                 }
             });
@@ -269,7 +327,7 @@ namespace DoorsIntegration.Tests
                     Assert.AreEqual(BindingFlags.InvokeMethod, runtime.LastOperation);
                     Assert.AreEqual(@"C:\scripts\read-only.dxl", runtime.LastArguments[0]);
                     session.SetResult("pending");
-                    Assert.AreEqual("Result", runtime.LastMember);
+                    Assert.AreEqual("result", runtime.LastMember);
                     Assert.AreEqual(BindingFlags.SetProperty, runtime.LastOperation);
                     Assert.ThrowsException<ArgumentException>(() => session.RunFile("relative.dxl"));
                     Assert.ThrowsException<ArgumentException>(() => session.RunFile(@"C:relative.dxl"));

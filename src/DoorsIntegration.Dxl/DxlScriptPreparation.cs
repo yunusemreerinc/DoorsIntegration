@@ -98,6 +98,9 @@ namespace DoorsIntegration.Dxl
             // Must precede generated Unicode parameters as well as the external UTF-8 source.
             script.AppendLine("pragma encoding, \"UTF-8\"");
             script.AppendLine(DxlWatchdogPragma.Line(watchdogEnabled));
+            // Same marker the host writes before dispatch; set here too so the completion check below also
+            // works on DOORS clients that refuse host writes to the automation result property.
+            script.Append("oleSetResult(").Append(DxlStringLiteral.Encode(Pending(id))).AppendLine(")");
             script.AppendLine("// Generated execution context; di_ names are reserved.");
             script.Append("string di_requestId = ").Append(DxlStringLiteral.Encode(id.ToString("N"))).AppendLine(";");
             script.Append("string di_outputPath = ").Append(DxlStringLiteral.Encode(outputPath)).AppendLine(";");

@@ -37,6 +37,37 @@ namespace DoorsIntegration.Tests
         }
 
         [TestMethod]
+        public async Task RefusedResultResetStillRunsTheScript()
+        {
+            using (var context = new ExecutorTestContext())
+            {
+                // Some DOORS clients refuse writes to the result property; the script sets the marker itself.
+                context.Sessions.Session.SetResultFailure = new IntegrationException(IntegrationErrorCode.ComApiUnavailable, "refused");
+                var operation = context.Executor.Start(new DxlExecutionRequest(context.SourcePath, DxlInvocationMethod.RunString));
+                using (var result = await operation.Completion)
+                {
+                    Assert.AreEqual("sample-result", result.Text);
+                    CollectionAssert.AreEqual(new[] { "SetResult", "runStr", "ReadResult", "Dispose" }, context.Sessions.Session.Calls);
+                    StringAssert.Contains(context.Sessions.Session.Script, "oleSetResult(\"" + context.Sessions.Session.Pending + "\")");
+                    Assert.IsTrue(context.Log.Entries.Any(entry => entry.Contains("DxlResultResetSkipped")));
+                }
+            }
+        }
+
+        [TestMethod]
+        public async Task LostConnectionDuringResultResetStillFails()
+        {
+            using (var context = new ExecutorTestContext())
+            {
+                context.Sessions.Session.SetResultFailure = new IntegrationException(IntegrationErrorCode.ComServerDisconnected, "gone");
+                var operation = context.Executor.Start(new DxlExecutionRequest(context.SourcePath, DxlInvocationMethod.RunString));
+                var failure = await Assert.ThrowsExceptionAsync<IntegrationException>(async () => await operation.Completion);
+                Assert.AreEqual(IntegrationErrorCode.ComServerDisconnected, failure.Code);
+                CollectionAssert.DoesNotContain(context.Sessions.Session.Calls, "runStr");
+            }
+        }
+
+        [TestMethod]
         public async Task LargeResultsRemainFilesUntilResultIsDisposed()
         {
             using (var context = new ExecutorTestContext())

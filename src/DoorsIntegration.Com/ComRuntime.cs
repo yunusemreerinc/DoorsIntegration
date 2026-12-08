@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -19,6 +20,7 @@ namespace DoorsIntegration.Com
         Type ResolveType(string progId);
         object Activate(Type type);
         object GetActiveObject(string progId);
+        bool IsClientRunning();
         object Invoke(object application, string member, BindingFlags operation, object[] arguments);
         void Release(object application);
     }
@@ -28,6 +30,22 @@ namespace DoorsIntegration.Com
         public Type ResolveType(string progId) => Type.GetTypeFromProgID(progId, false);
         public object Activate(Type type) => Activator.CreateInstance(type);
         public object GetActiveObject(string progId) => Marshal.GetActiveObject(progId);
+
+        // True when a doors.exe client runs in this Windows session (same rule as DoorsClientProcessLocator).
+        public bool IsClientRunning()
+        {
+            var processes = Process.GetProcessesByName("doors");
+            try
+            {
+                using (var current = Process.GetCurrentProcess())
+                {
+                    foreach (var process in processes)
+                        if (process.SessionId == current.SessionId) return true;
+                    return false;
+                }
+            }
+            finally { foreach (var process in processes) process.Dispose(); }
+        }
 
         public object Invoke(object application, string member, BindingFlags operation, object[] arguments) =>
             application.GetType().InvokeMember(member, operation | BindingFlags.Public | BindingFlags.Instance,
@@ -70,7 +88,7 @@ namespace DoorsIntegration.Com
                     break;
                 case 0x800401E3: // MK_E_UNAVAILABLE
                     code = IntegrationErrorCode.ActiveSessionUnavailable;
-                    hint = "ROT içinde erişilebilir bir DOORS oturumu bulunamadı. Otomatik aktivasyon yapılmadı.";
+                    hint = "ROT içinde erişilebilir bir DOORS oturumu ve bu Windows oturumunda çalışan doors.exe bulunamadı. Yeni DOORS istemcisi başlatılmadı; DOORS'u açıp oturum açın.";
                     break;
                 case 0x80020003: // DISP_E_MEMBERNOTFOUND
                 case 0x80020006: // DISP_E_UNKNOWNNAME

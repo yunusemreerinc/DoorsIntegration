@@ -54,6 +54,7 @@ namespace DoorsIntegration.Tests
         public Action<ExecutorTestSession> OnRun { get; set; }
         public Exception RunFailure { get; set; }
         public Exception DisposeFailure { get; set; }
+        public Exception SetResultFailure { get; set; }
         public bool Disposed { get; private set; }
         public List<int> ThreadIds { get; } = new List<int>();
         public List<string> Calls { get; } = new List<string>();
@@ -62,6 +63,7 @@ namespace DoorsIntegration.Tests
         {
             Record("SetResult");
             Pending = value;
+            if (SetResultFailure != null) throw SetResultFailure;
         }
         public void RunString(string script)
         {

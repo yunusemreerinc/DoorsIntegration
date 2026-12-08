@@ -11,7 +11,7 @@ IBM'in [DXL Reference Manual, 9.7.2](https://www.ibm.com/docs/en/SSYQBZ_9.7.2/co
 | `DOORS.Application` | Belgelenmiş automation nesnesi / ProgID |
 | `runStr(dxlText)` | DXL string'ini çalıştıran metot; sonucu metot dönüşünden okumayız |
 | `runFile(dxlFileName)` | Mutlak yoldaki UTF-8 DXL dosyasını çalıştıran metot |
-| `Result` | Read-write automation sonuç property; executor PENDING yazar ve sonucu okur |
+| `result` | Automation sonuç property; kod IBM belgesindeki ve DOORS Handler'ın başarıyla kullandığı küçük harfli adla erişir. Executor PENDING yazmayı dener; istemci yazmayı reddederse aynı işaret DXL içinde ayarlanır (bkz. [DxlExecutor](DXL-EXECUTOR.md)) |
 | `oleSetResult(string)` | Sabit tanılama DXL'inin yanıt yazdığı DXL fonksiyonu; COM metodu değildir |
 
 Kod `Connect`, `Login`, `Version`, `Visible` veya `Quit` gibi doğrulanmamış DOORS COM üyeleri çağırmaz. `runFile`, genel [DxlExecutor](DXL-EXECUTOR.md) katmanında UTF-8 staging dosyasıyla kullanılır; sabit probe `runStr` kullanır. Desteklenmeyen dispatch adı için `ComApiUnavailable` döner; farklı isimler denenmez.
@@ -23,11 +23,11 @@ Kod `Connect`, `Login`, `Version`, `Visible` veya `Quit` gibi doğrulanmamış D
 | Mod | Windows çağrısı | Davranış |
 | --- | --- | --- |
 | `Activate` | `Type.GetTypeFromProgID` + `Activator.CreateInstance` | Kayıtlı automation sunucusunu aktive eder; Windows/DOORS mevcut sunucuyu kullanabilir veya istemci başlatabilir. Yeni ve ayrı bir süreç garantisi vermez. |
-| `AttachExisting` | `Marshal.GetActiveObject` | Yalnızca Windows Running Object Table içindeki erişilebilir nesneye bağlanır; aktivasyon veya başlatma fallback'i yoktur. |
+| `AttachExisting` | `Marshal.GetActiveObject`, gerekirse `Activator.CreateInstance` | Önce Windows Running Object Table'daki nesneye bağlanır. DOORS kendini ROT'a her zaman kaydetmediği için ROT'ta nesne yoksa (`MK_E_UNAVAILABLE`) **ve** bu Windows oturumunda çalışan bir `doors.exe` varsa aktivasyonla o çalışan istemciye bağlanır (DOORS Handler'ın bağlanma yolu); `AttachedThroughActivation` bunu gösterir. Çalışan istemci yoksa veya hata başka türdeyse fallback yapılmaz; bu mod kendi başına DOORS başlatmaz. |
 
 [Microsoft GetActiveObject belgesi](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.interopservices.marshal.getactiveobject?view=netframework-4.8) bu işlemin ROT sorgusu olduğunu tanımlar. Çalışan bir DOORS penceresi, erişilebilir ROT nesnesi bulunduğunu garanti etmez. Kullanıcı/masaüstü/yetki farkı veya istemcinin ROT davranışı nedeniyle attach başarısız olabilir. Bu durumda aktivasyonun istenip istenmediğini çağıran taraf açıkça seçer.
 
-Her iki modda da önce işlemin x86/x64 registry görünümündeki `HKCR\DOORS.Application\CLSID` ve ilgili CLSID sınıf kaydı salt okunur denetlenir. Eksik/geçersiz/okunamayan kayıtta COM çözümlemesi yapılmaz. Kayıt oluşturma, onarma veya sürüm değiştirme işlemi yoktur. Bu sıra önemlidir: [CLSIDFromProgID](https://learn.microsoft.com/en-us/windows/win32/api/combaseapi/nf-combaseapi-clsidfromprogid), bulunamayan ProgID için eski OLE1 kayıtları oluşturabilir; offline tanılama bu çözümleme API'lerini hiç çağırmaz.
+Her iki modda da önce işlemin kendi x86/x64 registry görünümündeki `HKCR\DOORS.Application\CLSID` ve ilgili CLSID sınıf kaydı salt okunur denetlenir. Bu görünümde geçerli kayıt yoksa diğer görünüm denetlenir: ProgID anahtarı iki görünümde ortaktır, CLSID sınıf anahtarı ise yalnızca istemcinin kendi görünümündedir ve COM yerel sunucuyu iki görünümden de etkinleştirir. Böylece x86 uygulama 64-bit DOORS istemcisine (ve tersi) bağlanabilir. İki görünümde de eksik/geçersiz ya da okunamayan kayıtta COM çözümlemesi yapılmaz. Kayıt oluşturma, onarma veya sürüm değiştirme işlemi yoktur. Bu sıra önemlidir: [CLSIDFromProgID](https://learn.microsoft.com/en-us/windows/win32/api/combaseapi/nf-combaseapi-clsidfromprogid), bulunamayan ProgID için eski OLE1 kayıtları oluşturabilir; offline tanılama bu çözümleme API'lerini hiç çağırmaz.
 
 ## STA ve yaşam döngüsü
 
