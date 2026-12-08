@@ -26,10 +26,10 @@ IBM DOORS Classic 9.5 / 9.7 için .NET Framework 4.8 tabanlı entegrasyon çöz�
 ## Build ve test
 
 ```powershell
-.\scripts\Build.ps1 -Configuration Release -Platform x86
+.\scripts\Build.ps1 -Configuration Release -Platform x64
 ```
 
-Script, paketleri yerel `.packages/` klasörüne restore eder, solution'ı derler ve testleri çalıştırır (`-SkipTests` ile atlanabilir; x64 için `-Platform x64`). `.packages/` ve `.cli/` yerel önbelleklerdir ve repoya eklenmez.
+Script, paketleri yerel `.packages/` klasörüne restore eder, solution'ı derler ve testleri çalıştırır (`-SkipTests` ile atlanabilir; x86 için `-Platform x86`). `.packages/` ve `.cli/` yerel önbelleklerdir ve repoya eklenmez.
 
 ## Paketleme
 

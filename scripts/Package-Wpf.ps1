@@ -2,7 +2,7 @@ param(
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Release',
     [ValidateSet('x86', 'x64')]
-    [string]$Platform = 'x86',
+    [string]$Platform = 'x64',
     [switch]$SkipBuild,
     [string]$OutputDirectory
 )
