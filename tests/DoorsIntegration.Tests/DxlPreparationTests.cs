@@ -65,6 +65,20 @@ namespace DoorsIntegration.Tests
         }
 
         [TestMethod]
+        public void ComposedScriptSetsThePendingMarkerRightAfterThePragmas()
+        {
+            // Keeps the completion check working when DOORS refuses host writes to the result property.
+            var id = Guid.NewGuid();
+            var request = new DxlExecutionRequest(@"C:\scripts\source.dxl", DxlInvocationMethod.RunString);
+            var lines = DxlExecutionProtocol.Compose(request, id, "oleSetResult(\"OK\")", @"C:\owned\result.dat")
+                .Replace("\r\n", "\n").Split('\n');
+
+            StringAssert.StartsWith(lines[0], "pragma encoding");
+            StringAssert.StartsWith(lines[1], "pragma runLim");
+            Assert.AreEqual("oleSetResult(\"" + DxlExecutionProtocol.Pending(id) + "\")", lines[2]);
+        }
+
+        [TestMethod]
         public void Utf8LoaderAcceptsBomAndRejectsUtf16OrOversizedFiles()
         {
             using (var context = new ExecutorTestContext())

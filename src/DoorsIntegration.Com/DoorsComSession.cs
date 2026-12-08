@@ -10,6 +10,9 @@ namespace DoorsIntegration.Com
     {
         // IBM DXL Reference Manual, "Automation interface" and "runStr".
         public const string ProgId = "DOORS.Application";
+        // Lower-case as in the IBM manual; the same name is used by DOORS Handler, which connects successfully.
+        internal const string ResultProperty = "result";
+        private const int MkEUnavailable = unchecked((int)0x800401E3);
         private readonly IComRuntime runtime;
         private readonly int ownerThreadId;
         private object application;
@@ -33,26 +36,13 @@ namespace DoorsIntegration.Com
             if (snapshot.State == ComRegistrationState.Unreadable)
                 throw new IntegrationException(IntegrationErrorCode.ComRegistrationReadFailed,
                     "DOORS.Application COM kaydı okunamadı. Registry erişimini kontrol edin.");
-            if (snapshot.State != ComRegistrationState.Registered)
+            if (snapshot.State != ComRegistrationState.Registered && !IsRegisteredInOtherView(registration, currentView))
                 throw new IntegrationException(IntegrationErrorCode.ComNotRegistered,
-                    "DOORS.Application bu işlemin registry görünümünde kayıtlı değil veya kaydı geçersiz. --diagnose-com çalıştırın.");
+                    "DOORS.Application x86 ve x64 registry görünümlerinin hiçbirinde kayıtlı değil veya kaydı geçersiz. --diagnose-com çalıştırın.");
 
             try
             {
-                if (mode == DoorsConnectionMode.AttachExisting)
-                {
-                    // No activation fallback: a running client may not expose an accessible ROT entry.
-                    application = runtime.GetActiveObject(ProgId);
-                }
-                else
-                {
-                    var type = runtime.ResolveType(ProgId);
-                    if (type == null)
-                        throw new IntegrationException(IntegrationErrorCode.ComNotRegistered,
-                            "DOORS.Application ProgID türü çözümlenemedi.");
-                    // COM decides whether to reuse a server or launch one. This does not guarantee a new process.
-                    application = runtime.Activate(type);
-                }
+                application = mode == DoorsConnectionMode.AttachExisting ? AttachToRunningClient() : ActivateServer();
                 if (application == null)
                     throw new IntegrationException(mode == DoorsConnectionMode.AttachExisting
                         ? IntegrationErrorCode.ActiveSessionUnavailable : IntegrationErrorCode.ClientUnavailable,
@@ -62,6 +52,46 @@ namespace DoorsIntegration.Com
         }
 
         public DoorsConnectionMode Mode { get; }
+
+        /// <summary>
+        /// True when <see cref="DoorsConnectionMode.AttachExisting"/> reached the running client through
+        /// activation because it had no Running Object Table entry.
+        /// </summary>
+        public bool AttachedThroughActivation { get; private set; }
+
+        // A 32-bit process can drive a 64-bit DOORS client and vice versa: the ProgID key is shared, but the
+        // CLSID class key exists only in the client's own registry view, and COM activates a local server
+        // from either view. Requiring a valid registration in one of the views still keeps ProgID
+        // resolution away from unregistered names (no OLE1 registration side effects).
+        private static bool IsRegisteredInOtherView(IComRegistrationInspector registration, ComArchitecture currentView)
+        {
+            var otherView = currentView == ComArchitecture.X64 ? ComArchitecture.X86 : ComArchitecture.X64;
+            return registration.Inspect(otherView).State == ComRegistrationState.Registered;
+        }
+
+        private object ActivateServer()
+        {
+            var type = runtime.ResolveType(ProgId);
+            if (type == null)
+                throw new IntegrationException(IntegrationErrorCode.ComNotRegistered,
+                    "DOORS.Application ProgID türü çözümlenemedi.");
+            // COM decides whether to reuse a server or launch one. This does not guarantee a new process.
+            return runtime.Activate(type);
+        }
+
+        private object AttachToRunningClient()
+        {
+            try { return runtime.GetActiveObject(ProgId); }
+            catch (Exception ex) when (ex.HResult == MkEUnavailable && runtime.IsClientRunning())
+            {
+                // DOORS does not always register itself in the Running Object Table, so a running, logged-in
+                // client can be invisible to GetActiveObject. Activation then returns that running client
+                // (this is how DOORS Handler connects). It is only tried while a doors.exe runs in this
+                // Windows session, so attach mode still never starts a DOORS client on its own.
+                AttachedThroughActivation = true;
+                return ActivateServer();
+            }
+        }
 
         public void RunString(string script)
         {
@@ -76,7 +106,7 @@ namespace DoorsIntegration.Com
             EnsureAccess();
             try
             {
-                var result = runtime.Invoke(application, "Result", BindingFlags.GetProperty, null);
+                var result = runtime.Invoke(application, ResultProperty, BindingFlags.GetProperty, null);
                 if (result != null && !(result is string))
                     throw new IntegrationException(IntegrationErrorCode.ComApiUnavailable,
                         "DOORS.Application.Result beklenen string değerini döndürmedi.");
@@ -99,7 +129,7 @@ namespace DoorsIntegration.Com
         {
             EnsureAccess();
             if (value == null) throw new ArgumentNullException(nameof(value));
-            try { runtime.Invoke(application, "Result", BindingFlags.SetProperty, new object[] { value }); }
+            try { runtime.Invoke(application, ResultProperty, BindingFlags.SetProperty, new object[] { value }); }
             catch (Exception ex) { throw ComErrors.Translate(ex, "Result yazması"); }
         }
 

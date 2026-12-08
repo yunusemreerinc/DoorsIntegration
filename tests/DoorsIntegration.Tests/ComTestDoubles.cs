@@ -15,6 +15,7 @@ namespace DoorsIntegration.Tests
         public Exception AttachFailure { get; set; }
         public Exception InvokeFailure { get; set; }
         public Exception ReleaseFailure { get; set; }
+        public bool ClientRunning { get; set; }
         public int ResolveCalls { get; private set; }
         public int ActivateCalls { get; private set; }
         public int AttachCalls { get; private set; }
@@ -39,6 +40,7 @@ namespace DoorsIntegration.Tests
             if (AttachFailure != null) throw AttachFailure;
             return AutomationObject;
         }
+        public bool IsClientRunning() => ClientRunning;
         public object Invoke(object application, string member, BindingFlags operation, object[] arguments)
         {
             LastMember = member;
@@ -58,11 +60,14 @@ namespace DoorsIntegration.Tests
     internal sealed class FakeRegistrationInspector : IComRegistrationInspector
     {
         public ComRegistrationState State { get; set; } = ComRegistrationState.Registered;
+        /// <summary>Per-view overrides of <see cref="State"/>.</summary>
+        public Dictionary<ComArchitecture, ComRegistrationState> StateByView { get; } = new Dictionary<ComArchitecture, ComRegistrationState>();
         public List<ComArchitecture> Reads { get; } = new List<ComArchitecture>();
         public ComRegistrationSnapshot Inspect(ComArchitecture architecture)
         {
             Reads.Add(architecture);
-            return new ComRegistrationSnapshot(architecture, State);
+            ComRegistrationState state;
+            return new ComRegistrationSnapshot(architecture, StateByView.TryGetValue(architecture, out state) ? state : State);
         }
     }
 
