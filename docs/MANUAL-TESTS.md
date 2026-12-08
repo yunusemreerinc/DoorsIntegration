@@ -17,7 +17,7 @@ Yeni Settings kontrolü için: ilk açılışta watchdog kutusunun açık olduğ
 Build çıktısındaki `doors.cmd`, aynı klasördeki `DoorsIntegration.Console.exe` uygulamasını çalıştırır ve çıkış kodunu aynen iletir. DLL/config dosyaları yanında kalmalıdır. CMD'de bu klasörden `doors diagnose` / `doors ping` kullanılabilir. PowerShell'de aşağıdaki gibi açık yol kullanın; IBM istemcisinin kendi `doors.exe` dosyasıyla PATH çakışmasını önler:
 
 ```powershell
-$doors = '.\src\DoorsIntegration.Console\bin\x86\Release\net48\doors.cmd'
+$doors = '.\src\DoorsIntegration.Console\bin\x64\Release\net48\doors.cmd'
 & $doors --help
 & $doors diagnose --target 9.5
 & $doors diagnose --target 9.7
@@ -69,7 +69,7 @@ Bu senaryolar **henüz gerçek DOORS üzerinde uygulanmadı**. 9.5 ve 9.7 istemc
 | 9.7.x | x86 | Bekliyor | Bekliyor | Bekliyor | Bekliyor |
 | 9.7.x | x64 | Bekliyor | Bekliyor | Bekliyor | Bekliyor |
 
-Her satırda OS/mimari, istemci tam build'i, işlem mimarisi, kayıtlı EXE yolu/dosya sürümü/PE, komut, stdout/stderr, istek kimliği ve çıkış kodunu kaydedin. x64 build için yürütme yolundaki `x86` yerine `x64` kullanın. Örnek çıktı toplama:
+Her satırda OS/mimari, istemci tam build'i, işlem mimarisi, kayıtlı EXE yolu/dosya sürümü/PE, komut, stdout/stderr, istek kimliği ve çıkış kodunu kaydedin. x86 build için yürütme yolundaki `x64` yerine `x86` kullanın. Örnek çıktı toplama:
 
 ```powershell
 & $doors diagnose --target 9.7 1> diagnose.stdout.txt 2> diagnose.stderr.txt

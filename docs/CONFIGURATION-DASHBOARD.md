@@ -61,7 +61,7 @@ Existing files extended: `DoorsIntegration.sln`, WPF project/`ClientSession` fac
 From repository root (Windows .NET Framework 4.8 targeting pack and pinned SDK required):
 
 ```powershell
-./scripts/Build.ps1 -Configuration Release -Platform x86
+./scripts/Build.ps1 -Configuration Release -Platform x64
 ./scripts/Build.ps1 -Configuration Release -Platform x64
 # Focused dashboard tests, after the corresponding build:
 dotnet test tests/DoorsIntegration.Tests/DoorsIntegration.Tests.csproj -c Release -p:Platform=x86 --no-build --no-restore --filter TestCategory=DashboardMock -- RunConfiguration.TargetPlatform=x86

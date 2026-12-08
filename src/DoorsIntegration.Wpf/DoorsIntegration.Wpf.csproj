@@ -2,7 +2,6 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
-    <Prefer32Bit>true</Prefer32Bit>
     <ApplicationIcon>Assets\doors-integration.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>

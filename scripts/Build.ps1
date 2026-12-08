@@ -2,7 +2,7 @@ param(
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Release',
     [ValidateSet('x86', 'x64', 'AnyCPU')]
-    [string]$Platform = 'x86',
+    [string]$Platform = 'x64',
     [switch]$SkipTests
 )
 
@@ -18,7 +18,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Build başarısız.' }
 
     if (-not $SkipTests) {
-        $testPlatform = if ($Platform -eq 'AnyCPU') { 'x86' } else { $Platform }
+        # AnyCPU runs as 64-bit on 64-bit Windows (no Prefer32Bit), so its tests run as x64 too.
+        $testPlatform = if ($Platform -eq 'AnyCPU') { 'x64' } else { $Platform }
         & dotnet test tests/DoorsIntegration.Tests/DoorsIntegration.Tests.csproj --no-build --no-restore `
             --configuration $Configuration "-p:Platform=$Platform" --settings tests.runsettings `
             --logger 'trx;LogFileName=DoorsIntegration.Tests.trx' --results-directory artifacts/TestResults `
